@@ -1,10 +1,10 @@
-const {login,register,profile} = require("./Auth/authController")
-
 require("dotenv").config();
 
 const express = require("express");
 const pool = require("./config/db");
+const { login, register, profile } = require("./Auth/authController");
 const authMiddleware = require("./Auth/authMiddleware");
+const { addReading } = require("./reading/readingController");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -23,6 +23,9 @@ app.get("/api/auth/login",login)
 
 // profile Route
 app.get("/api/auth/profile",authMiddleware,profile)
+
+app.post("/api/readings", authMiddleware, addReading);
+
 const startServer = async () => {
     try {
         await pool.query("SELECT 1");
@@ -38,4 +41,8 @@ const startServer = async () => {
     }
 };
 
-startServer();
+if (require.main === module) {
+    startServer();
+}
+
+module.exports = app;
