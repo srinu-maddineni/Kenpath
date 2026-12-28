@@ -1,7 +1,10 @@
+const {login,register,profile} = require("./Auth/authController")
+
 require("dotenv").config();
 
 const express = require("express");
 const pool = require("./config/db");
+const authMiddleware = require("./Auth/authMiddleware");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -12,6 +15,14 @@ app.get("/", (req, res) => {
     res.send("Backend is running!");
 });
 
+// reister route
+app.post("/api/auth/register",register)
+
+// Login Route
+app.get("/api/auth/login",login)
+
+// profile Route
+app.get("/api/auth/profile",authMiddleware,profile)
 const startServer = async () => {
     try {
         await pool.query("SELECT 1");
