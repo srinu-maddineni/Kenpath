@@ -5,7 +5,8 @@ const pool = require("./config/db");
 const { login, register, profile } = require("./Auth/authController");
 const authMiddleware = require("./Auth/authMiddleware");
 const { addReading, getReadings, updateReading, deleteReadings } = require("./reading/readingController");
-
+const { getDailyReport, getMonthlyReport, getPreviousMonthReport } = require("./reports/reportController");
+const validateReport = require("./reports/validateMiddleware");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -19,7 +20,7 @@ app.get("/", (req, res) => {
 app.post("/api/auth/register",register)
 
 // Login Route
-app.get("/api/auth/login",login)
+app.post("/api/auth/login",login)
 
 // profile Route
 app.get("/api/auth/profile",authMiddleware,profile)
@@ -34,6 +35,12 @@ app.put("/api/readings/:id",authMiddleware,updateReading)
 
 //deleteReadings route
 app.delete("/api/readings/:id",authMiddleware,deleteReadings)
+
+
+// Report routes
+app.get("/api/reports/daily", authMiddleware, validateReport, getDailyReport);
+app.get("/api/reports/month-to-date", authMiddleware, validateReport, getMonthlyReport);
+app.get("/api/reports/monthly", authMiddleware, validateReport, getPreviousMonthReport);
 
 const startServer = async () => {
     try {
