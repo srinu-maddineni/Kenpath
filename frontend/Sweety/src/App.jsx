@@ -1,26 +1,11 @@
-import { useEffect, useState } from 'react'
-import { CircleCheck, LoaderCircle, LogOut } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { LoaderCircle } from 'lucide-react'
 import AuthForm from './AuthForm'
 import { getProfile, savedToken, signOut } from './auth'
+import { dashboardPaths } from './routes'
+import Dashboard from './Dashboard'
 import illustration from './assets/morning-walk.webp'
 import './App.css'
-
-function Profile({ user, onLogout }) {
-  return (
-    <section className="account" aria-labelledby="page-title">
-      <CircleCheck className="account-check" size={46} />
-      <h1 id="page-title">You’re logged in</h1>
-      <p className="subtitle">Welcome to Sweety, {user.name}.</p>
-      <dl>
-        <dt>Email address</dt>
-        <dd>{user.email}</dd>
-      </dl>
-      <button type="button" className="button secondary" onClick={onLogout}>
-        <LogOut size={19} /> Log out
-      </button>
-    </section>
-  )
-}
 
 function App() {
   const [page, setPage] = useState(() => {
@@ -36,31 +21,26 @@ function App() {
     setPage(nextPage)
   }
 
-  function showProfile(profile) {
+  function showDashboard(profile) {
     setUser(profile)
-    showPage('profile')
+    setPage('dashboard')
   }
 
-  function logout() {
+  const logout = useCallback((expired = false) => {
     signOut()
     setUser(null)
     setRegisteredEmail('')
-    setSessionMessage('')
+    setSessionMessage(expired ? 'Your session has expired. Please log in again.' : '')
     showPage('login')
-  }
+  }, [])
 
   useEffect(() => {
     const token = savedToken()
-    if (!token) {
-      if (window.location.pathname === '/profile') {
-        window.history.replaceState(null, '', '/login')
-      }
-      return
-    }
+    if (!token) return
 
     let active = true
     getProfile(token).then((profile) => {
-      if (active) showProfile(profile)
+      if (active) showDashboard(profile)
     }).catch((error) => {
       if (!active) return
       signOut()
@@ -73,9 +53,22 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const titles = { login: 'Log in', register: 'Create account', profile: 'My account', loading: 'Loading' }
+    if (page === 'dashboard') return
+    const titles = { login: 'Log in', register: 'Create account', loading: 'Loading' }
     document.title = `${titles[page]} | Sweety`
+    if (page === 'loading') return
+
+    function guardSignedOutPage() {
+      if (dashboardPaths.includes(window.location.pathname) || window.location.pathname === '/profile') {
+        showPage('login')
+      }
+    }
+    guardSignedOutPage()
+    window.addEventListener('popstate', guardSignedOutPage)
+    return () => window.removeEventListener('popstate', guardSignedOutPage)
   }, [page])
+
+  if (user) return <Dashboard user={user} onLogout={logout} />
 
   return (
     <main className="auth-layout" data-page={page}>
@@ -89,15 +82,13 @@ function App() {
             <p role="status" className="loading">
               <LoaderCircle size={22} className="spinner" /> Checking your session…
             </p>
-          ) : user ? (
-            <Profile user={user} onLogout={logout} />
           ) : (
             <AuthForm
               key={page}
               isRegister={page === 'register'}
               registeredEmail={registeredEmail}
               sessionMessage={sessionMessage}
-              onLogin={showProfile}
+              onLogin={showDashboard}
               onRegister={(email) => {
                 setRegisteredEmail(email)
                 showPage('login')

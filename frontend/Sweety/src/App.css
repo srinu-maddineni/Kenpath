@@ -60,7 +60,7 @@ fieldset {
   border: none;
 }
 
-.field label, .account dt {
+.field label {
   display: block;
   margin-bottom: 8px;
   font-size: 14.5px;
@@ -280,26 +280,6 @@ fieldset {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-.account {
-  overflow-wrap: anywhere;
-}
-
-.account-check {
-  color: var(--accent);
-  margin-bottom: 20px;
-}
-
-.account dl {
-  margin: 28px 0;
-  padding: 20px 0;
-  border-block: 1px solid var(--border);
-}
-
-.account dt {
-  color: var(--muted);
-  margin-bottom: 4px;
 }
 
 @media (max-height: 820px) {
