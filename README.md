@@ -1,14 +1,32 @@
 # Sweety
 
-Sweety is a blood glucose tracker. Each user can record up to four readings a day, correct earlier entries, and view daily, month-to-date, and previous-month reports.
+Sweety is a blood glucose tracker. You can record up to four readings a day, correct earlier entries, and compare daily and monthly results. Each account has its own reading history.
 
-I built the REST API with **Node.js, Express, and PostgreSQL**. Express handles routing and middleware. The controllers validate input, run parameterized SQL through `pg`, and return JSON.
+[Run locally](#run-locally) · [Try the demo](#try-the-demo) · [Run tests](#run-tests) · [Notes](#notes) · [API reference](#api-reference)
 
-[Run locally](#run-locally) | [Try the demo](#try-the-demo) | [Request flow](#request-flow) | [API reference](#api-reference) | [Report calculations](#report-calculations)
+## Development and AI use
+
+I wrote the backend myself using Node.js, Express, and PostgreSQL. I designed the database schema and implemented authentication, reading validation, and the report calculations.
+
+I used AI to help me build the [React frontend](frontend/Sweety/README.md), including the responsive layouts, reading form, charts, and interactive calendar. The frontend uses Vite and connects to the REST API.
+
+## Using Sweety
+
+![Sweety dashboard showing four readings, a glucose trend chart, and a daily average of 135.0 mg/dL](docs/screenshots/dashboard.png)
+
+| Screen | What you can do |
+| --- | --- |
+| **Account** | Register with your name, email, and password. Log in to see your readings or use the account menu to log out. |
+| **[Dashboard](docs/screenshots/dashboard.png)** | Choose a date and review its average, highest and lowest values, reading count, and trend. Add a reading in an empty slot, edit an existing entry, or confirm a deletion. |
+| **[Add reading](docs/screenshots/add-reading.png)** | Choose a date and an available time slot. Enter a whole number from 40 to 600 mg/dL. The form marks occupied slots and rejects future dates. |
+| **[History](docs/screenshots/history.png)** | Filter by date or time slot, browse ten readings per page, and open a date to see its dashboard. |
+| **[Reports](docs/screenshots/reports.png)** | Switch between **Month to date** and **Previous month**. Select a chart point or calendar day to review the individual readings. |
+
+The screenshots use sample data. The history and report screenshots include extra readings to demonstrate pagination and trends across a month.
 
 ## Run locally
 
-I used Node.js 22 with npm and a running PostgreSQL server. The commands below use PowerShell and start in the repository root.
+I tested with Node.js 22.22.0, npm, and a running PostgreSQL server. The commands below use PowerShell. Start at the repository root, where you can see the `backend` and `frontend` folders.
 
 ### 1. Install dependencies
 
@@ -18,7 +36,7 @@ npm ci
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Run the remaining setup commands from `backend/` so `dotenv` can find `.env`.
+Stay in `backend/` for steps 2–4 so `dotenv` can find `.env`.
 
 ### 2. Configure the environment
 
@@ -64,9 +82,31 @@ The optional [`seedDatabase()`](backend/database/seed.js) function creates a dem
 
 For development, use `npm run dev` to restart the server when a file changes. Open [http://localhost:5000/](http://localhost:5000/) to see `Backend is running!`.
 
+### 5. Start the frontend
+
+Leave the backend running. In a second PowerShell window, start from the repository root. The React project's [package.json](frontend/Sweety/package.json) is inside `frontend/Sweety/`. If you are already in `frontend/`, use `Set-Location Sweety` for the first command.
+
+```powershell
+Set-Location frontend/Sweety
+npm ci
+npm run dev
+```
+
+Open the URL Vite prints, usually [http://localhost:5173](http://localhost:5173). Vite forwards `/api` requests to `http://localhost:5000`. If the API runs on a different port, set `$env:API_TARGET` to its origin before starting Vite, for example `$env:API_TARGET = "http://localhost:5001"`.
+
 ## Try the demo
 
-After seeding, open a second PowerShell window. This example logs in with the local demo account, gets its saved readings, and requests the daily report for the most recent reading date.
+After seeding, select **Try demo account** or log in with `demo@example.com` and `Demo@123`. Anyone using that account can see and change its entries, so use sample readings only.
+
+1. On a fresh seed, today's dashboard shows **110, 140, 160, and 130 mg/dL**. The average is **135.0 mg/dL**.
+2. Select the previous day and add **125 mg/dL** in the **After breakfast** slot. The count changes from two to three.
+3. Open **History** and filter by **After breakfast**. Select the date to return to the dashboard and edit or delete the entry.
+4. Choose **Back to today**, open **Reports**, and switch to **Previous month**. Select a highlighted day to see the readings behind its average.
+
+<details>
+<summary>Try the daily report directly in PowerShell</summary>
+
+This example logs in with the local demo account and requests the daily report for its most recent reading date.
 
 ```powershell
 $api = "http://localhost:5000/api"
@@ -81,9 +121,40 @@ $report.summary
 $report.readings | Format-Table slot, value
 ```
 
-On a fresh seed, the four values for today are 110, 140, 160, and 130 mg/dL. The summary shows a high of **160**, a low of **110**, and an average of **135**.
+</details>
+
+## Run tests
+
+After installing both sets of dependencies, run these commands from the repository root. Neither development server needs to be running.
+
+```powershell
+npm --prefix backend test
+npm --prefix frontend/Sweety test
+npm --prefix frontend/Sweety run lint
+npm --prefix frontend/Sweety run build
+```
+
+- The [backend tests](backend/test/) require PostgreSQL and the connection settings in `backend/.env`. They start Express on a temporary port and use [temporary tables](backend/test-support/api.js) to check authentication, account isolation, reading validation, and report date ranges. The tables disappear when the connection closes.
+- The [frontend tests](frontend/Sweety/test/) use Node's test runner and simulated API responses. They cover time slot ordering, missing readings, monthly averages, conflicting entries, and restoring the selected view from the URL.
+- The last two commands run Oxlint and build the production frontend in `frontend/Sweety/dist/`.
+
+## Notes
+
+### Assumptions
+
+- I treated **Morning** as the fasting reading. Each of the four slots is optional and can be recorded once per day. Missing slots leave gaps in the chart and do not count toward the average.
+- I used calendar dates for readings. The browser, API server, and PostgreSQL instance should agree on the current date when checking for future entries.
+- **Previous month** means the full calendar month before the selected date. For example, selecting October 15 shows September 1–30. The period average gives each reading equal weight. The chart and calendar show a separate average for each day.
+
+### What I would improve with more time
+
+- Move history filters and pagination into the API. The frontend currently downloads the full history and displays ten rows per page.
+- Return daily averages with the monthly report so the chart and calendar can load without a second request for all readings.
+- Add React Testing Library tests for the reading form, especially for cases where another session fills a slot while the form is open.
 
 ## Request flow
+
+The [frontend API client](frontend/Sweety/src/api.js) sends requests to `/api`. After login, the [auth module](frontend/Sweety/src/auth.js) keeps the JWT in the tab's session storage. The app checks the profile when the page reloads and clears the token on logout.
 
 [`server.js`](backend/server.js) loads the environment, registers the routes, and starts Express. Before listening on `PORT`, `startServer()` runs `SELECT 1` through the shared [PostgreSQL connection pool](backend/config/db.js). If the connection fails, the server exits.
 
@@ -153,7 +224,7 @@ Every report accepts a selected date. For example, `GET /api/reports/monthly?dat
 
 I used one query for the daily report because it already needs the individual readings. With at most four rows, JavaScript can calculate the high, low, average, and count from the same values the user sees. Missing slots contribute nothing to the sum or count.
 
-The other two reports only need a summary. PostgreSQL calculates it with `MAX`, `MIN`, `AVG`, and `COUNT`. For the previous month, the query includes the first day of the previous month and excludes the first day of the selected month. This handles leap years and January's year boundary.
+The two monthly endpoints return a summary. PostgreSQL calculates it with `MAX`, `MIN`, `AVG`, and `COUNT`. For the previous month, the query includes the first day of the previous month and excludes the first day of the selected month. This handles leap years and January's year boundary. The [frontend](frontend/Sweety/src/readings.js) groups individual readings by date for the chart and calendar.
 
 All three routes return a `summary` object. Averages are rounded to one decimal place. For three readings of 110, 130, and 160 mg/dL, the summary looks like this.
 
